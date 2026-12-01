@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스쿼트 코치</title>
+<style>
+:root {
+  --bg: #0e1418; --panel: #162026; --panel2: #1c2930; --line: #2a3a42;
+  --text: #eef3f1; --muted: #93a6a3; --accent: #b6f24a; --accent2: #45d6c4;
+  --warn: #ffb347; --info: #8ab4ff; --bad: #ff6b6b;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif; }
+body { padding: 16px; }
+.wrap { max-width: 1240px; margin: 0 auto; }
+header { display: flex; align-items: flex-end; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 14px; }
+h1 { margin: 0; font-size: 26px; letter-spacing: -0.5px; }
+h1 b { color: var(--accent); }
+.sub { color: var(--muted); font-size: 14px; }
+.privacy { margin-left: auto; font-size: 13px; padding: 6px 12px; border-radius: 999px;
+  background: rgba(69,214,196,.12); color: var(--accent2); border: 1px solid rgba(69,214,196,.35); }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+.stage { position: relative; background: #000; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 16/9; }
+.stage canvas { width: 100%; height: 100%; display: block; object-fit: contain; }
+video { display: none; }
+.bubble { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 10px 20px; border-radius: 999px;
+  font-size: clamp(16px, 2.4vw, 26px); font-weight: 800; background: rgba(0,0,0,.65); border: 2px solid var(--accent);
+  color: var(--accent); white-space: nowrap; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+.bubble.show { opacity: 1; }
+.bubble.warn { border-color: var(--warn); color: var(--warn); }
+.bubble.info { border-color: var(--info); color: var(--info); }
+.tag { position: absolute; left: 12px; bottom: 12px; font-size: 12px; padding: 4px 10px; border-radius: 6px; background: rgba(0,0,0,.6); color: var(--muted); }
+.start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: radial-gradient(circle at 50% 40%, #1d2b33, #0b1013); text-align: center; padding: 20px; }
+.start h2 { margin: 0; font-size: clamp(20px, 3vw, 30px); }
+.start p { margin: 0; color: var(--muted); font-size: 14px; max-width: 520px; line-height: 1.6; }
+.start .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.start.hide { display: none; }
+.stage:has(.start:not(.hide)) { aspect-ratio: auto !important; min-height: 380px; }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+  padding: 9px 14px; border-radius: 10px; font-size: 14px; }
+button:hover { border-color: var(--accent2); }
+button.primary { background: var(--accent); color: #142000; border-color: var(--accent); font-weight: 800; padding: 12px 20px; font-size: 16px; }
+button.ghost { background: transparent; }
+button.on { border-color: var(--accent); color: var(--accent); }
+.status { min-height: 20px; font-size: 13px; color: var(--muted); }
+.status.err { color: var(--bad); }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.count { display: flex; align-items: baseline; gap: 8px; }
+.count .n { font-size: 72px; font-weight: 900; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.count .of { font-size: 22px; color: var(--muted); }
+.bar { height: 8px; border-radius: 99px; background: var(--panel2); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+#gauge { width: 100%; height: auto; display: block; }
+.states { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.states span { text-align: center; font-size: 13px; padding: 7px 4px; border-radius: 8px; background: var(--panel2); color: var(--muted); border: 1px solid transparent; }
+.states span.cur { color: var(--text); border-color: var(--accent2); background: rgba(69,214,196,.14); font-weight: 700; }
+.log { font-size: 13px; color: var(--muted); max-height: 140px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.log li { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.log li b { color: var(--text); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+.toolbar select { font: inherit; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.toolbar .sp { flex: 1; }
+
+.why { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: none; }
+.why.show { display: block; }
+.why h3 { margin: 0 0 4px; font-size: 16px; }
+.why .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; margin-bottom: 14px; }
+.flow span { padding: 6px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); }
+.flow span code { color: var(--accent2); font-size: 12px; }
+.flow em { color: var(--muted); font-style: normal; }
+.whygrid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; }
+table.data { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.data td { padding: 5px 4px; border-bottom: 1px solid var(--line); }
+table.data td:first-child { color: var(--muted); }
+table.data td:last-child { text-align: right; }
+table.data tr.key td:last-child { color: var(--accent); font-weight: 800; }
+#chart { width: 100%; height: 220px; display: block; background: var(--panel2); border-radius: 10px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
+footer { color: var(--muted); font-size: 12px; margin-top: 14px; line-height: 1.6; }
+
+@media (max-width: 860px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .whygrid { grid-template-columns: minmax(0, 1fr); }
+  .privacy { margin-left: 0; }
+  .count .n { font-size: 56px; }
+  .tag { font-size: 10px; left: 6px; bottom: 6px; right: 6px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>스쿼트 <b>코치</b></h1>
+      <div class="sub">카메라 앞에서 스쿼트를 하면 횟수·무릎 각도·자세 한마디를 알려 줘요</div>
+    </div>
+    <div class="privacy">카메라 영상은 이 브라우저 밖으로 나가지 않아요</div>
+  </header>
+
+  <div class="main">
+    <div>
+      <div class="stage" id="stage">
+        <canvas id="view" width="1280" height="720"></canvas>
+        <video id="video" playsinline muted></video>
+        <div class="bubble" id="bubble"></div>
+        <div class="tag" id="tag"></div>
+        <div class="start" id="start">
+          <h2>옆으로 서서, 발끝까지 보이게</h2>
+          <p>몸 옆모습이 화면에 다 들어오면 무릎 각도가 가장 정확해요. 카메라가 없거나 찍기 싫으면 <b>연습 모드</b>로 막대 인형의 가상 데이터를 써 보세요.</p>
+          <div class="row">
+            <button class="primary" id="btnCam">카메라로 시작</button>
+            <button id="btnSim">연습 모드 (가상 데이터)</button>
+          </div>
+          <div class="status" id="status"></div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <label class="sub" for="target">목표</label>
+        <select id="target"><option>5</option><option selected>10</option><option>15</option><option>20</option></select>
+        <button id="btnEnd">세트 끝내기</button>
+        <button id="btnSound" class="on">소리 켬</button>
+        <button id="btnWhy">원리 보기</button>
+        <span class="sp"></span>
+        <button id="btnSwitch" class="ghost">모드 바꾸기</button>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div>
+        <div class="count"><span class="n" id="count">0</span><span class="of">/ <span id="goal">10</span>회</span></div>
+        <div class="bar"><i id="barFill"></i></div>
+      </div>
+      <div>
+        <div class="label">무릎 각도 (서면 약 170°, 깊이 앉으면 90° 안팎)</div>
+        <canvas id="gauge" width="540" height="300"></canvas>
+      </div>
+      <div>
+        <div class="label">지금 단계 (상태 기계)</div>
+        <div class="states" id="states">
+          <span data-s="stand">서 있음</span><span data-s="down">내려가는 중</span>
+          <span data-s="up">올라오는 중</span><span data-s="bottom">앉음</span>
+        </div>
+      </div>
+      <div>
+        <div class="label">세트 기록 (이 브라우저에만 저장)</div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </aside>
+  </div>
+
+  <section class="why" id="why">
+    <h3>원리 보기 — 지금 이 순간의 데이터</h3>
+    <p class="hint">AI가 주는 건 점의 좌표뿐이에요. 각도·횟수·한마디는 아래 계산(coach.js)이 만들어요.</p>
+    <div class="flow">
+      <span>카메라 <code>getUserMedia</code></span><em>→</em>
+      <span>사진 1장 <code>requestAnimationFrame</code></span><em>→</em>
+      <span>AI 관절 점 33개 <code>Pose Landmarker</code></span><em>→</em>
+      <span>세 점 각도 <code>atan2</code></span><em>→</em>
+      <span>다듬기 <code>지수 이동 평균</code></span><em>→</em>
+      <span>횟수 <code>상태 기계</code></span><em>→</em>
+      <span>한마디 <code>규칙</code></span>
+    </div>
+    <div class="whygrid">
+      <table class="data" id="data"></table>
+      <div>
+        <canvas id="chart" width="900" height="220"></canvas>
+        <div class="legend">
+          <span><i style="background:#6b7f86"></i>AI 점으로 잰 각도(떨림 그대로)</span>
+          <span><i style="background:var(--accent)"></i>다듬은 각도</span>
+          <span><i style="background:var(--accent2)"></i>문턱 110° 앉음 · 160° 서 있음</span>
+          <span><i style="background:var(--warn)"></i>150° 내려가기 시작</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    자세 인식: MediaPipe Pose Landmarker (Google, Apache 2.0) — 모델 파일만 처음 한 번 내려받고, 계산은 이 기기에서 해요.
+    문턱 각도 등 숫자는 이 앱의 설정값이며 운동 처방이나 의학적 조언이 아니에요. 통증이 있으면 멈추세요.
+  </footer>
+</div>
+
+<script type="module">
+import { Coach, SKELETON, SETTINGS, STATES, simulate, SIM_W, SIM_H, messageFor } from './coach.js';
+
+const VISION = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+
+const view = $('view'), ctx = view.getContext('2d'), video = $('video');
+const coach = new Coach();
+let mode = null, landmarker = null, simStart = 0, lastVideoTime = -1, running = false;
+let sound = params.get('mute') !== '1', target = 10;
+let last = null, inferMs = 0, fps = 0, lastFrameAt = 0;
+const history = [];               // 그래프용 최근 기록 {t, raw, angle}
+let setReps = [], setStart = null; // 이번 세트의 반복 기록
+
+// ── 기록 (localStorage는 막혀 있을 수 있어서 늘 try) ──
+const KEY = 'squat-coach.sets';
+function loadSets() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }
+function saveSets(s) { try { localStorage.setItem(KEY, JSON.stringify(s.slice(-30))); } catch {} }
+function renderLog() {
+  const sets = loadSets().slice().reverse();
+  $('log').innerHTML = sets.length ? sets.map((s) =>
+    `<li><span>${s.when} · ${s.mode}</span><span><b>${s.count}회</b> · 최저 ${s.best}° · ${s.sec}초</span></li>`).join('')
+    : '<li><span>아직 기록이 없어요</span></li>';
+}
+function finishSet(reason) {
+  if (!setReps.length) return;
+  const d = new Date();
+  const sets = loadSets();
+  sets.push({
+    when: `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+    mode: mode === 'sim' ? '연습' : '카메라', count: setReps.length,
+    best: Math.round(Math.min(...setReps.map((r) => r.min))),
+    sec: Math.round(setReps.at(-1).t - setStart),
+  });
+  saveSets(sets); renderLog();
+  if (reason === 'goal') show({ text: `세트 완료! ${setReps.length}회`, tone: 'good', say: '세트 완료' }, true);
+  setReps = []; setStart = null; coach.counter.reset();
+}
+
+// ── 말풍선·목소리 ──
+let bubbleTimer = 0;
+function show(m, force = false) {
+  const b = $('bubble');
+  b.textContent = m.text; b.className = `bubble show ${m.tone === 'good' ? '' : m.tone}`;
+  clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => b.classList.remove('show'), 1800);
+  if (sound && m.say && 'speechSynthesis' in window) {
+    if (force || m.key === 'rep') speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(m.say); u.lang = 'ko-KR'; u.rate = 1.1;
+    speechSynthesis.speak(u);
+  }
+}
+
+// ── 시작: 카메라 / 연습 모드 ──
+function setStatus(t, err = false) { $('status').textContent = t; $('status').className = 'status' + (err ? ' err' : ''); }
+
+async function loadModel() {
+  if (landmarker) return landmarker;
+  setStatus('AI 자세 모델을 내려받는 중… (처음 한 번, 약 5.5MB)');
+  const { FilesetResolver, PoseLandmarker } = await import(`${VISION}/vision_bundle.mjs`);
+  const files = await FilesetResolver.forVisionTasks(`${VISION}/wasm`);
+  const opts = (delegate) => ({ baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numPoses: 1 });
+  try { landmarker = await PoseLandmarker.createFromOptions(files, opts('GPU')); }
+  catch { landmarker = await PoseLandmarker.createFromOptions(files, opts('CPU')); } // GPU가 안 되면 CPU로
+  // 첫 계산은 GPU 준비 때문에 몇 초 걸린다 → 빈 그림으로 미리 한 번 돌려 둔다
+  setStatus('AI 준비 중… (첫 계산만 몇 초)');
+  await new Promise((r) => setTimeout(r, 30));
+  const blank = document.createElement('canvas'); blank.width = 64; blank.height = 64;
+  landmarker.detectForVideo(blank, performance.now());
+  return landmarker;
+}
+
+async function startCamera() {
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('이 주소에서는 카메라를 쓸 수 없어요 (localhost 또는 https 필요)');
+    setStatus('카메라 권한을 물어보는 중…');
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    video.srcObject = stream; await video.play();
+    await loadModel();
+    begin('camera');
+  } catch (e) {
+    setStatus(e.name === 'NotAllowedError' ? '카메라 권한이 거부됐어요. 연습 모드로 해 볼 수 있어요.' : `시작하지 못했어요: ${e.message}`, true);
+  }
+}
+function stopCamera() { video.srcObject?.getTracks().forEach((t) => t.stop()); video.srcObject = null; }
+
+function begin(m) {
+  if (mode === 'camera' && m !== 'camera') stopCamera();
+  finishSet('switch');
+  mode = m; coach.reset(); history.length = 0; view.width = 1; // 다음 프레임에서 화면 비율을 다시 맞춘다 simStart = performance.now(); lastVideoTime = -1;
+  $('start').classList.add('hide');
+  $('tag').textContent = m === 'sim' ? '연습 모드 · 가상 관절 데이터(막대 인형) · 실제 사람 영상 아님' : '카메라 · 좌우 반전 화면 · 계산은 이 기기 안에서';
+  if (!running) { running = true; requestAnimationFrame(loop); }
+}
+
+// ── 매 프레임 ──
+function loop(now) {
+  if (!running) return;
+  requestAnimationFrame(loop);
+  let lms = null, W, H, t = now / 1000;
+  if (mode === 'sim') {
+    W = SIM_W; H = SIM_H; t = Math.max(0, now - simStart) / 1000; // 첫 프레임 시각이 시작보다 살짝 이를 수 있다
+    const a = performance.now(); lms = simulate(t, { noise: 5 }); inferMs = performance.now() - a;
+  } else if (mode === 'camera') {
+    if (video.readyState < 2 || video.currentTime === lastVideoTime) return; // 새 사진이 올 때만
+    lastVideoTime = video.currentTime;
+    W = video.videoWidth; H = video.videoHeight;
+    const a = performance.now();
+    const res = landmarker.detectForVideo(video, now);
+    inferMs = performance.now() - a;
+    lms = res.landmarks?.[0] || null;
+  } else return;
+
+  if (lastFrameAt) fps += ((1000 / (now - lastFrameAt)) - fps) * 0.1;
+  lastFrameAt = now;
+  if (view.width !== W) { view.width = W; view.height = H; $('stage').style.aspectRatio = `${W}/${H}`; }
+
+  let r = null;
+  if (lms) {
+    r = coach.step(lms, W, H, t);
+    for (const e of r.events) handle(e, t);
+    if (r.ok) { history.push({ t, raw: r.raw, angle: r.angle }); while (history.length && t - history[0].t > 8) history.shift(); }
+  } else {
+    handle({ type: 'hidden' }, t);
+  }
+  last = r;
+  draw(lms, r, W, H);
+  drawPanel(r);
+  if ($('why').classList.contains('show')) { drawData(r); drawChart(t); }
+}
+
+function handle(e, t) {
+  if (e.type === 'rep') { if (setStart === null) setStart = t - e.dur; setReps.push({ min: e.min, t }); }
+  const m = messageFor(e);
+  if (!m) return;
+  if (e.type !== 'rep' && !coach.gate.allow(m.key, t)) return;
+  show(m);
+  if (e.type === 'rep' && setReps.length >= target) setTimeout(() => finishSet('goal'), 700);
+}
+
+// ── 그리기: 카메라(또는 가상 배경) + 뼈대 + 무릎 각도 호 ──
+function draw(lms, r, W, H) {
+  const k = W / 1280, mirror = mode === 'camera';
+  ctx.save();
+  if (mode === 'camera') {
+    ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, W, H); ctx.restore(); ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 0, W, H);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#16232a'); g.addColorStop(1, '#0c1215');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(0, 668, W, 3);
+  }
+  ctx.restore();
+  if (!lms) return;
+  const P = lms.map((p) => ({ x: (mirror ? 1 - p.x : p.x) * W, y: p.y * H, v: p.visibility ?? 1 }));
+
+  ctx.lineCap = 'round';
+  for (const [a, b] of SKELETON) {
+    const v = Math.min(P[a].v, P[b].v); if (v < 0.3) continue;
+    ctx.strokeStyle = `rgba(238,243,241,${0.25 + 0.6 * v})`; ctx.lineWidth = 5 * k;
+    ctx.beginPath(); ctx.moveTo(P[a].x, P[a].y); ctx.lineTo(P[b].x, P[b].y); ctx.stroke();
+  }
+  for (const p of P) {
+    if (p.v < 0.3) continue;
+    ctx.fillStyle = p.v > 0.7 ? '#45d6c4' : 'rgba(69,214,196,.45)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 5 * k, 0, Math.PI * 2); ctx.fill();
+  }
+  if (!r || !r.ok) return;
+  // 고른 다리의 세 점과 상체 선을 굵게
+  const idx = r.side === '왼쪽' ? [11, 23, 25, 27] : [12, 24, 26, 28];
+  const [s, h, kn, an] = idx.map((i) => P[i]);
+  const col = r.state === 'bottom' ? '#b6f24a' : '#ffffff';
+  ctx.strokeStyle = col; ctx.lineWidth = 9 * k;
+  ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(kn.x, kn.y); ctx.lineTo(an.x, an.y); ctx.stroke();
+  ctx.strokeStyle = r.lean > SETTINGS.maxLean ? '#ffb347' : 'rgba(255,255,255,.7)'; ctx.lineWidth = 6 * k;
+  ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(s.x, s.y); ctx.stroke();
+  // 무릎 각도 호
+  const a1 = Math.atan2(h.y - kn.y, h.x - kn.x), a2 = Math.atan2(an.y - kn.y, an.x - kn.x);
+  let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  ctx.fillStyle = 'rgba(182,242,74,.22)'; ctx.strokeStyle = '#b6f24a'; ctx.lineWidth = 4 * k;
+  ctx.beginPath(); ctx.moveTo(kn.x, kn.y); ctx.arc(kn.x, kn.y, 56 * k, a1, a1 + d, d < 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  for (const p of [h, kn, an]) { ctx.fillStyle = '#b6f24a'; ctx.beginPath(); ctx.arc(p.x, p.y, 10 * k, 0, Math.PI * 2); ctx.fill(); }
+  // 각도 숫자: 호의 바깥쪽
+  const mid = a1 + d / 2, tx = kn.x - Math.cos(mid) * 96 * k, ty = kn.y - Math.sin(mid) * 96 * k;
+  ctx.font = `900 ${44 * k}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 8 * k; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(`${Math.round(r.angle)}°`, tx, ty);
+  ctx.fillStyle = '#b6f24a'; ctx.fillText(`${Math.round(r.angle)}°`, tx, ty);
+}
+
+// ── 오른쪽 판: 횟수·게이지·단계 ──
+const gauge = $('gauge'), g = gauge.getContext('2d');
+function drawPanel(r) {
+  const n = coach.counter.count;
+  $('count').textContent = n; $('goal').textContent = target;
+  $('barFill').style.width = `${Math.min(100, n / target * 100)}%`;
+  for (const el of $('states').children) el.classList.toggle('cur', el.dataset.s === coach.counter.state);
+  // 반원 게이지: 왼쪽 끝 = 0°, 오른쪽 끝 = 180°
+  const W = gauge.width, cx = W / 2, cy = 260, R = 210;
+  g.clearRect(0, 0, W, gauge.height);
+  const arc = (from, to, color, w = 34) => {
+    g.strokeStyle = color; g.lineWidth = w; g.beginPath();
+    g.arc(cx, cy, R, Math.PI + from / 180 * Math.PI, Math.PI + to / 180 * Math.PI); g.stroke();
+  };
+  arc(0, 180, '#1c2930'); arc(40, SETTINGS.downAngle, 'rgba(182,242,74,.55)'); arc(SETTINGS.upAngle, 180, 'rgba(69,214,196,.45)');
+  g.font = '700 22px system-ui, sans-serif'; g.fillStyle = '#93a6a3'; g.textAlign = 'center';
+  for (const [deg, txt] of [[SETTINGS.downAngle, '110°'], [SETTINGS.upAngle, '160°']]) {
+    const a = Math.PI + deg / 180 * Math.PI;
+    g.fillText(txt, cx + Math.cos(a) * (R - 52), cy + Math.sin(a) * (R - 52) + 8);
+  }
+  const ang = r?.ok ? r.angle : null;
+  if (ang !== null && ang !== undefined) {
+    const a = Math.PI + ang / 180 * Math.PI;
+    g.strokeStyle = '#eef3f1'; g.lineWidth = 6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * (R + 8), cy + Math.sin(a) * (R + 8)); g.stroke();
+    g.fillStyle = '#eef3f1'; g.beginPath(); g.arc(cx, cy, 10, 0, Math.PI * 2); g.fill();
+  }
+  g.font = '900 64px system-ui, sans-serif'; g.fillStyle = '#b6f24a';
+  g.fillText(ang == null ? '--' : `${Math.round(ang)}°`, cx, cy - 70);
+}
+
+// ── 원리 보기: 숫자 표와 각도 그래프 ──
+function drawData(r) {
+  const f = (p) => p ? `(${Math.round(p.x)}, ${Math.round(p.y)})` : '-';
+  const rows = r ? [
+    ['고른 다리 (더 잘 보이는 쪽)', r.side],
+    ['엉덩이 좌표 (픽셀)', f(r.pts.hip)], ['무릎 좌표', f(r.pts.knee)], ['발목 좌표', f(r.pts.ankle)],
+    ['세 점의 보임 정도 (최소)', Math.min(r.pts.hip.v, r.pts.knee.v, r.pts.ankle.v).toFixed(2)],
+    ['AI 점으로 잰 각도', r.ok ? `${r.raw.toFixed(1)}°` : '믿을 수 없음'],
+    ['다듬은 각도', r.ok ? `${r.angle.toFixed(1)}°` : '-', 'key'],
+    ['상체 기울기', r.ok ? `${r.lean.toFixed(0)}°` : '-'],
+    ['지금 단계', STATES[coach.counter.state], 'key'],
+  ] : [['관절 점', '사람이 안 보여요']];
+  rows.push([mode === 'sim' ? '가상 데이터 만들기' : 'AI 추론 시간', `${inferMs.toFixed(1)} ms`], ['화면 처리 속도', `${fps.toFixed(0)} fps`],
+    ['영상을 보내는 코드', '없음', 'key']);
+  $('data').innerHTML = rows.map(([a, b, c]) => `<tr class="${c || ''}"><td>${a}</td><td>${b}</td></tr>`).join('');
+}
+const chart = $('chart'), c = chart.getContext('2d');
+function drawChart(now) {
+  const W = chart.width, H = chart.height, span = 8, y = (a) => H - 14 - (a - 60) / 125 * (H - 28), x = (t) => W - (now - t) / span * W;
+  c.clearRect(0, 0, W, H);
+  const hline = (a, col, label, below = false) => {
+    c.strokeStyle = col; c.setLineDash([6, 6]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, y(a)); c.lineTo(W, y(a)); c.stroke();
+    c.setLineDash([]); c.fillStyle = col; c.font = '600 12px system-ui'; c.fillText(label, 6, y(a) + (below ? 14 : -4));
+  };
+  hline(SETTINGS.upAngle, '#45d6c4', '160° 서 있음'); hline(SETTINGS.startDown, '#ffb347', '150° 내려가기 시작', true); hline(SETTINGS.downAngle, '#45d6c4', '110° 앉음');
+  const line = (key, col, w) => {
+    c.strokeStyle = col; c.lineWidth = w; c.beginPath();
+    history.forEach((p, i) => (i ? c.lineTo(x(p.t), y(p[key])) : c.moveTo(x(p.t), y(p[key])))); c.stroke();
+  };
+  line('raw', '#6b7f86', 1.5); line('angle', '#b6f24a', 3);
+}
+
+// ── 버튼 ──
+$('btnCam').onclick = startCamera;
+$('btnSim').onclick = () => begin('sim');
+$('btnSwitch').onclick = () => { running = false; stopCamera(); finishSet('switch'); mode = null; $('stage').style.aspectRatio = ''; $('start').classList.remove('hide'); setStatus(''); };
+$('btnEnd').onclick = () => finishSet('end');
+$('target').onchange = (e) => { target = +e.target.value; };
+$('btnWhy').onclick = () => { const on = $('why').classList.toggle('show'); $('btnWhy').classList.toggle('on', on); };
+const paintSound = () => { $('btnSound').textContent = sound ? '소리 켬' : '소리 끔'; $('btnSound').classList.toggle('on', sound); };
+$('btnSound').onclick = () => { sound = !sound; if (!sound) speechSynthesis?.cancel(); paintSound(); };
+paintSound(); renderLog(); drawPanel(null);
+if (params.get('mode') === 'sim') begin('sim');
+if (params.get('why') === '1') $('btnWhy').click();
+</script>
+</body>
+</html>
