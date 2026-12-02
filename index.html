@@ -278,7 +278,7 @@ function stopCamera() { video.srcObject?.getTracks().forEach((t) => t.stop()); v
 function begin(m) {
   if (mode === 'camera' && m !== 'camera') stopCamera();
   finishSet('switch');
-  mode = m; coach.reset(); history.length = 0; view.width = 1; // 다음 프레임에서 화면 비율을 다시 맞춘다 simStart = performance.now(); lastVideoTime = -1;
+  mode = m; coach.reset(); history.length = 0; view.width = 1; simStart = performance.now(); lastVideoTime = -1; // view.width: 다음 프레임에서 화면 비율을 다시 맞춘다
   $('start').classList.add('hide');
   $('tag').textContent = m === 'sim' ? '연습 모드 · 가상 관절 데이터(막대 인형) · 실제 사람 영상 아님' : '카메라 · 좌우 반전 화면 · 계산은 이 기기 안에서';
   if (!running) { running = true; requestAnimationFrame(loop); }
